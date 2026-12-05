@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "marketplace-hub-mcp": {
+      "command": "C:\\path\\to\\marketplace-hub-mcp\\.venv\\Scripts\\python.exe",
+      "args": ["-m", "marketplace_hub_mcp"],
+      "env": {"DEMO_MODE": "true"}
+    }
+  }
+}
