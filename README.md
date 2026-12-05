@@ -8,162 +8,147 @@ sdk_version: 6.33.0
 app_file: app.py
 ---
 
+[English](README.md) | [Português (BR)](README.pt-BR.md)
+
 # Marketplace Hub MCP
 
-Open-source, read-only **FastMCP** server for **Shopee** and **TikTok Shop** e-commerce integrations, supporting **DEMO** (offline synthetic fixtures) and **LIVE** modes, **stdio** and **Streamable HTTP** transports, and an interactive **Gradio** interface.
+**Production-derived AI integration for multichannel e-commerce powered by the Model Context Protocol.**
 
-Derived from the production marketplace connectors of **Loja3D**, a real multi-channel e-commerce management application. The Shopee and TikTok Shop integrations are operationally validated in daily production use; this repository packages a clean, read-only, security-audited MCP layer on top of that architecture for AI agents, portfolio demonstration, and the [Hugging Face MCP Course](https://huggingface.co/learn/mcp-course/unit0/introduction).
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+[![MCP](https://img.shields.io/badge/MCP-1.12%2B-111827)](https://modelcontextprotocol.io/)
+[![FastMCP](https://img.shields.io/badge/FastMCP-stdio%20%7C%20HTTP-0F766E)](https://github.com/modelcontextprotocol/python-sdk)
+[![Gradio](https://img.shields.io/badge/Gradio-6.33%20MCP-F97316?logo=gradio&logoColor=white)](https://www.gradio.app/)
+[![GitHub Actions](https://github.com/91wallace/marketplace-hub-mcp/actions/workflows/quality.yml/badge.svg)](https://github.com/91wallace/marketplace-hub-mcp/actions/workflows/quality.yml)
+[![License](https://img.shields.io/badge/License-Apache_2.0-2563EB.svg)](LICENSE)
+[![HF MCP Course](https://img.shields.io/badge/Hugging_Face-MCP_Course_Units_1_%26_3-FFD21E?logo=huggingface&logoColor=black)](https://huggingface.co/learn/mcp-course/unit0/introduction)
+[![Origin](https://img.shields.io/badge/Origin-Production_Derived_(Loja3D)-1E293B)](#production-origin--engineering-context)
 
-- **GitHub Repository:** https://github.com/91wallace/marketplace-hub-mcp
-- **License:** Apache 2.0 ([`LICENSE`](LICENSE))
-- **Security Policy:** [`SECURITY.md`](SECURITY.md)
+---
+
+## Project Indicators
+
+| Metric | Value |
+| --- | --- |
+| Integrated Marketplaces | **2** (`Shopee`, `TikTok Shop`) |
+| MCP Tools (Read-Only) | **4** (`list_marketplaces`, `list_orders`, `get_sales_summary`, `get_inventory`) |
+| MCP Prompts | **6** (`sales_analysis_prompt`, `inventory_audit_prompt`, `daily_sales_report`, `inventory_review`, `pending_orders_review`, `marketplace_comparison`) |
+| MCP Resources | **3** (`marketplace://channels`, `marketplace://capabilities`, `marketplace://policies`) |
+| Transports | **3** (`stdio`, `Streamable HTTP /mcp`, `Gradio SSE /gradio_api/mcp/sse`) |
+| Automated Tests | **29 passed** (`pytest -q`) |
+| License | **Apache 2.0** ([`LICENSE`](LICENSE)) |
+
+---
+
+## Production Origin & Engineering Context
+
+Marketplace Hub MCP is an independent, sanitized, open-source MCP layer extracted from **Loja3D**, a real multichannel e-commerce management system used daily in production.
+
+In daily operations, sellers managing multiple marketplaces face fragmented APIs, inconsistent pagination, distinct request-signing schemes, and the risk of misinterpreting shared physical inventory or multi-currency sales. Loja3D solves this by centralizing official **Shopee** and **TikTok Shop** integrations behind a unified architecture.
+
+### Production System vs. Public MCP Repository
+
+| Aspect | Loja3D (Production System) | Marketplace Hub MCP (Public Repository) |
+| --- | --- | --- |
+| **Scope** | Full commercial operations (orders, catalog, stock sync, operational workflows) | **Read-only** analytics & auditing (`DEMO` offline fixtures + optional `LIVE` read-only) |
+| **Credentials** | Production store tokens & OAuth lifecycle | **Zero credentials** in repo; env-var configuration only; public entrypoints force `DEMO` |
+| **Purpose** | Daily multichannel store management | AI-agent integration, engineering portfolio, and MCP architecture demonstration |
+
+---
+
+## Technical Highlights
+
+- **Python & FastMCP:** Typed MCP server exposing Tools, Resources, and Prompts over `stdio` and `Streamable HTTP`.
+- **Gradio Native MCP:** `app.py` uses `gradio[mcp]` (`launch(mcp_server=True)`) to expose all 4 tools over `SSE` (`/gradio_api/mcp/sse`) and JSON Schema (`/gradio_api/mcp/schema`).
+- **Official REST APIs & Request Signing:** Production-derived Shopee (HMAC-SHA256) and TikTok Shop (signed query parameters) read-only connectors.
+- **Modular Provider Registry:** `register_provider()` in [`marketplace_hub_mcp/core.py`](marketplace_hub_mcp/core.py) allows adding new channels (e.g., Mercado Livre, Amazon, Shein) without modifying tool logic.
+- **Strict DEMO vs. LIVE Separation:** `create_server(force_demo=True)` guarantees public entrypoints (`app.py`, `space.py`) never touch `LIVE` variables or external APIs.
+- **Typed Schemas & Safe Pagination:** Pydantic validation (`Order`, `Inventory`, `Page`), opaque URL-safe cursors, bounded `limit` (`1..100`), and safe exception handling without leaking raw responses.
+- **CI/CD & Quality Gates:** GitHub Actions ([`.github/workflows/quality.yml`](.github/workflows/quality.yml)) running `pytest`, `ruff`, `pip-audit`, and `gitleaks`, plus `Dockerfile` packaging.
+
+---
+
+## Architecture
 
 ```mermaid
 flowchart LR
-  Client[MCP Client / AI Agent] -->|stdio or /mcp| FastMCP
-  Browser[Browser] -->|/demo| Gradio
-  FastMCP --> Services[Validated Read-Only Services]
+  Clients["AI Agents & MCP Clients\n(Claude Desktop, Cursor, SmolAgents, HuggingFace.js, Tiny Agents)"]
+  Clients -->|stdio or /mcp| FastMCP["FastMCP Server\n(Tools, Resources, Prompts)"]
+  Clients -->|"/gradio_api/mcp/sse"| Gradio["Gradio Native MCP\n(app.py / UI + Tools)"]
+  FastMCP --> Services["Validated Read-Only Services\n(Pagination, Currency & Stock Rules)"]
   Gradio --> Services
-  Services --> Registry[Provider Registry]
-  Registry --> Demo[DEMO Synthetic Fixtures]
-  Registry --> Live[LIVE Store APIs]
+  Services --> Registry["Provider Registry\n(core.py)"]
+  Registry --> Demo["DEMO Synthetic Fixtures\n(Offline, Zero Credentials)"]
+  Registry --> Live["LIVE Store Connectors\n(Shopee & TikTok Shop)"]
+  Registry -.->|Extensible| Future["Future Channels\n(Mercado Livre, Amazon, Shein)"]
 ```
 
-## Capabilities
+---
 
-### MCP Tools (Read-Only)
+## Natural-Language Use Cases
 
-| Tool | Purpose |
-| --- | --- |
-| `list_marketplaces` | Channels, capabilities, and effective mode (`demo` or `live`) |
-| `list_orders` | Minimal paged order records |
-| `get_sales_summary` | Estimated gross paid/completed order sales across every page |
-| `get_inventory` | SKU and warehouse balances, with unknown stock as `null` |
+All public demonstrations run exclusively on **synthetic DEMO data**:
 
-### MCP Prompts
+- *"What was my revenue by marketplace?"* -> `list_marketplaces` + `get_sales_summary` (keeps currencies separate)
+- *"Which products are out of stock?"* -> `get_inventory` (distinguishes `0` from `null` unknown stock)
+- *"Which orders are pending?"* -> `pending_orders_review` prompt + `list_orders`
+- *"Compare Shopee sales with TikTok Shop."* -> `marketplace_comparison` prompt + `get_sales_summary` + `get_inventory`
+- *"Generate a daily sales report."* -> `daily_sales_report` prompt + `get_sales_summary`
+- *"Perform a multichannel inventory audit."* -> `inventory_audit_prompt` + `get_inventory` (never sums shared physical stock)
 
-| Prompt | Purpose |
-| --- | --- |
-| `sales_analysis_prompt` | Guides AI assistants through currency-safe sales analysis using `list_marketplaces`, `get_sales_summary`, and `list_orders` |
-| `inventory_audit_prompt` | Guides AI assistants through stock auditing using `list_marketplaces` and `get_inventory` without summing shared physical stock |
-| `daily_sales_report` | Structured daily sales report with mode verification and data-limitation notes |
-| `inventory_review` | Stock balance review highlighting `0` (out of stock) vs `null` (unknown) |
-| `pending_orders_review` | Non-completed/pending orders review within a date window |
-| `marketplace_comparison` | Side-by-side comparison of sales and inventory across channels |
+---
 
-### MCP Resources (Static & Safe)
+## Quick Start (Zero Credentials, Local)
 
-| Resource URI | Purpose |
-| --- | --- |
-| `marketplace://channels` | Supported channels (`shopee`, `tiktok_shop`), active mode, and read-only scope |
-| `marketplace://capabilities` | Read-only tools, pagination limits (`1..100`), prompts, and transport support |
-| `marketplace://policies` | DEMO-only public policy, currency separation, and shared-stock rules |
-
-### Transport & Primitive Support
-
-| Server / Transport | Tools | Resources | Prompts |
-| --- | --- | --- | --- |
-| FastMCP (`stdio`, `Streamable HTTP /mcp`) | Yes | Yes | Yes |
-| Gradio Native MCP (`SSE /gradio_api/mcp/sse`, `/gradio_api/mcp/schema`) | Yes | — | — |
-
-### Tool Parameters
-
-| Parameter | Tools | Meaning |
-| --- | --- | --- |
-| `channel` | orders, summary, inventory | Optional `shopee` or `tiktok_shop`; omit for all configured channels |
-| `start_date`, `end_date` | orders, summary | Optional inclusive ISO dates, `YYYY-MM-DD` |
-| `cursor` | orders, inventory | Opaque continuation returned by the previous page |
-| `limit` | orders, inventory | Page size from 1 to 100 |
-| `sku` | inventory | Optional exact SKU filter |
-
-## Install and Run (Local)
+Run locally in 3 commands—no credentials, database, or paid services required:
 
 ```powershell
 py -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m marketplace_hub_mcp
+.\.venv\Scripts\python.exe app.py
 ```
 
-### MCP Client Configuration (stdio)
+- **Gradio UI & Native MCP:** `http://127.0.0.1:7860/` (SSE: `/gradio_api/mcp/sse`, Schema: `/gradio_api/mcp/schema`)
+- **FastMCP Streamable HTTP + Gradio:** `.\.venv\Scripts\python.exe space.py` (UI: `/demo/`, MCP: `/mcp`)
+- **FastMCP `stdio`:** `.\.venv\Scripts\python.exe -m marketplace_hub_mcp`
 
-- **Claude Desktop:** [`examples/claude_desktop.json`](examples/claude_desktop.json)
-- **Cursor:** [`examples/cursor.json`](examples/cursor.json) (`.cursor/mcp.json`)
+### Client Integrations
 
-```json
-{
-  "mcpServers": {
-    "marketplace-hub-mcp": {
-      "command": "C:\\path\\to\\marketplace-hub-mcp\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "marketplace_hub_mcp"],
-      "env": { "DEMO_MODE": "true" }
-    }
-  }
-}
-```
-
-### Gradio Native MCP Server (`app.py`, Hugging Face Spaces SDK)
-
-Run `python app.py` and open `http://localhost:7860/`. `app.py` launches Gradio with `mcp_server=True` and strictly enforces DEMO mode (`create_server(force_demo=True)`):
-
-- **Gradio MCP SSE endpoint:** `http://localhost:7860/gradio_api/mcp/sse`
-- **Gradio MCP Schema endpoint:** `http://localhost:7860/gradio_api/mcp/schema`
-
-Minimal client examples:
-- **smolagents:** [`examples/smolagents_client.py`](examples/smolagents_client.py)
-- **Gradio ChatInterface + smolagents:** [`examples/gradio_chat_client.py`](examples/gradio_chat_client.py)
+- **Claude Desktop / Cursor:** [`examples/claude_desktop.json`](examples/claude_desktop.json), [`examples/cursor.json`](examples/cursor.json)
+- **Generic / `mcp-remote` (SSE):** [`examples/mcp.json`](examples/mcp.json), [`examples/config.json`](examples/config.json)
+- **SmolAgents (SSE):** [`examples/smolagents_client.py`](examples/smolagents_client.py)
+- **Gradio `ChatInterface` + SmolAgents:** [`examples/gradio_chat_client.py`](examples/gradio_chat_client.py)
 - **HuggingFace.js (`@huggingface/mcp-client`):** [`examples/huggingface_js_client.mjs`](examples/huggingface_js_client.mjs)
-- **Generic / Claude Code / `mcp-remote`:** [`examples/mcp.json`](examples/mcp.json), [`examples/config.json`](examples/config.json)
+- **Tiny Agents & Local Inference (Optional):** [`examples/tiny_agent/agent.json`](examples/tiny_agent/agent.json) + [`examples/tiny_agent/PROMPT.md`](examples/tiny_agent/PROMPT.md) (configurable `endpointUrl` for local OpenAI-compatible servers such as Lemonade Server; no AMD hardware or local LLM required)
 - **Isolated Event Workflow Demo (Unit 3):** [`examples/event_workflow_demo.py`](examples/event_workflow_demo.py)
 
-### Streamable HTTP + Gradio (`space.py`, FastMCP)
+---
 
-Run `python space.py` and open `http://localhost:7860/` (redirects to `/demo/`). Connect MCP clients to `http://localhost:7860/mcp`. `space.py` calls `create_server(force_demo=True)`, so it strictly enforces DEMO mode even if LIVE environment variables are present.
+## Security & Operational Boundaries
 
-### Tiny Agents & Local Inference (Optional)
+- **No credentials or real operational data** are stored in this repository; `LIVE` mode is configured strictly via environment variables (see [`.env.example`](.env.example)).
+- **Mandatory DEMO mode** on public entrypoints (`app.py` and `space.py` call `create_server(force_demo=True)`).
+- **Read-only public tools** with zero external side effects.
+- **Automated checks** in CI: `pytest`, `ruff`, `pip-audit`, and `gitleaks` ([`.github/workflows/quality.yml`](.github/workflows/quality.yml)).
+- *Scope note:* Automated tests validate the public MCP layer using synthetic fixtures and mocked HTTP responses; they do not replace operational validation of Loja3D's production connectors. No software system offers absolute security guarantees.
 
-Following the Hugging Face MCP Course (*Local Tiny Agents with AMD NPU and iGPU Acceleration*), you can optionally run **Tiny Agents** against a local OpenAI-compatible inference server (such as **Lemonade Server** on AMD NPU/iGPU/CPU, or any other local OpenAI-compatible runner) so commercial data stays local without being sent to external inference providers:
+---
 
-- **Agent config:** [`examples/tiny_agent/agent.json`](examples/tiny_agent/agent.json) (configurable `endpointUrl`, default `http://localhost:8000/api/v1`, connected to `/gradio_api/mcp/sse`).
-- **System prompt:** [`examples/tiny_agent/PROMPT.md`](examples/tiny_agent/PROMPT.md) (specialized in read-only marketplace, order, sales, and inventory queries).
-- **Optional & hardware-agnostic:** No AMD hardware, Lemonade Server, heavy models, Desktop Commander, or filesystem access are required or installed by this repository.
-- **Transports:** `SSE` (`/gradio_api/mcp/sse` via `app.py`), `stdio` (`python -m marketplace_hub_mcp`), and `Streamable HTTP` (`/mcp` via `space.py`) are preserved according to each client's support.
-- **Tested vs. Documented:** Automated `pytest` checks verify core logic, `stdio`, `Streamable HTTP`, Gradio `SSE` + `/schema`, and the structural validity of `examples/tiny_agent/agent.json`. Running Tiny Agents against an external local LLM runtime (e.g., Lemonade Server) is a **documented configuration** and is not executed in CI.
+## Hugging Face MCP Course Certifications & Alignment
 
-## DEMO vs. LIVE Modes
+Both **Unit 1 (MCP Fundamentals)** and **Unit 3 (Advanced MCP Workflows)** certifications have been **obtained**:
 
-- **DEMO mode (`DEMO_MODE=true`, default):** Uses exclusively synthetic offline fixtures. Zero credentials, database, or network egress required. Public deployments (`space.py`) always force DEMO mode.
-- **LIVE mode (`DEMO_MODE=false`):** Connects to official Shopee and TikTok Shop APIs using store credentials supplied via environment variables or a local `.env` (see [`.env.example`](.env.example)). Set `LIVE_CHANNEL=shopee`, `tiktok_shop`, or `shopee,tiktok_shop`. OAuth/token renewal is handled externally. No demo records are returned on LIVE errors.
-
-## Hugging Face Spaces & MCP Course Alignment
-
-This project is configured with `sdk: gradio` (`app.py`) for Hugging Face Spaces, while preserving `space.py` and `Dockerfile` (`python:3.12-slim`, port `7860`, `DEMO_MODE=true`) for FastMCP Streamable HTTP deployments.
-
-### Units 2 & 3 Correspondence Matrix
+- **Unit 3 Certificate (Commit):** https://huggingface.co/datasets/context-course/certificates/commit/e0048545be2ded928715b9a6e1f788a394c42e85
+- *Hosting Note:* Public Hugging Face Spaces hosting for Gradio/Docker SDKs currently returns `402 Payment Required` on free accounts (PRO subscription required). The local Gradio MCP and FastMCP demonstrations remain 100% free and functional.
 
 | Course Topic | Status | Marketplace Hub MCP Evidence |
 | --- | --- | --- |
 | **Unit 2 — Gradio MCP Server (`gradio[mcp]`, `launch(mcp_server=True)`)** | `VALIDADO` | [`app.py`](app.py) + [`tests/test_gradio_mcp.py`](tests/test_gradio_mcp.py) (`/gradio_api/mcp/sse`, `/gradio_api/mcp/schema`) |
 | **Unit 2 — `smolagents`, `HuggingFace.js`, `mcp-remote`, `ChatInterface`** | `IMPLEMENTADO` | [`examples/smolagents_client.py`](examples/smolagents_client.py), [`examples/huggingface_js_client.mjs`](examples/huggingface_js_client.mjs), [`examples/mcp.json`](examples/mcp.json), [`examples/gradio_chat_client.py`](examples/gradio_chat_client.py) |
-| **Unit 2 — Local Tiny Agents (Optional)** | `DOCUMENTADO` | [`examples/tiny_agent/agent.json`](examples/tiny_agent/agent.json) + [`examples/tiny_agent/PROMPT.md`](examples/tiny_agent/PROMPT.md) (structural JSON validated in `tests/test_examples.py`) |
-| **Unit 3 — Module 1: MCP Tools & Large Pagination** | `VALIDADO` | 4 read-only tools, `limit` 1..100, cursor pagination, 250-order pagination test in [`tests/test_unit3_primitives.py`](tests/test_unit3_primitives.py) |
+| **Unit 2 — Local Tiny Agents (Optional)** | `DOCUMENTADO` | [`examples/tiny_agent/agent.json`](examples/tiny_agent/agent.json) + [`examples/tiny_agent/PROMPT.md`](examples/tiny_agent/PROMPT.md) |
+| **Unit 3 — Module 1: MCP Tools & Large Pagination** | `VALIDADO` | 4 read-only tools, `limit` 1..100, 250-order pagination test in [`tests/test_unit3_primitives.py`](tests/test_unit3_primitives.py) |
 | **Unit 3 — Module 2: MCP Prompts (`@mcp.prompt()`)** | `VALIDADO` | 6 prompts in [`marketplace_hub_mcp/core.py`](marketplace_hub_mcp/core.py), tested via `list_prompts`/`get_prompt` |
-| **Unit 3 — MCP Resources (`@mcp.resource()`)** | `VALIDADO` | `marketplace://channels`, `marketplace://capabilities`, `marketplace://policies`, tested via `list_resources`/`read_resource` |
-| **Unit 3 — Modules 2 & 3: Event-Driven Workflow Demo** | `VALIDADO` | Isolated synthetic demo in [`examples/event_workflow_demo.py`](examples/event_workflow_demo.py), tested in `tests/test_unit3_primitives.py` |
-| **Unit 3 — Claude Code CLI Validation** | `BLOQUEADO` | `claude` CLI is not installed in this local environment; 3-primitive workflow validated via official Python MCP `ClientSession` |
-| **Unit 3 — Git Analysis / MCP Roots / Real Webhooks / Slack** | `NÃO APLICÁVEL` | Outside e-commerce read-only scope; zero external side effects |
-| **Unit 3 — Official Certification Quiz** | `PENDENTE` | Requires manual completion by the user at https://huggingface.co/learn/mcp-course/unit3/certificate and https://huggingface.co/spaces/mcp-course/unit_3_quiz |
-
-> **Certification Note:** Educational content and this portfolio project demonstrate the course concepts, but **do not** automatically grant certification. You must complete the official quiz at https://huggingface.co/spaces/mcp-course/unit_3_quiz while logged into Hugging Face.
-
-## Quality & Security Checks
-
-Verified locally and in GitHub Actions (`.github/workflows/quality.yml`):
-
-- `python -m pytest -q` — 20 automated tests passing (unit, regression, and stdio/HTTP transport tests with synthetic HTTP responses)
-- `ruff check .` — 0 lint errors
-- `pip-audit -r requirements.txt` — 0 known vulnerabilities
-- `gitleaks` — 0 secrets/leaks detected
-
-## Future Extensibility
-
-The modular provider registry in [`marketplace_hub_mcp/core.py`](marketplace_hub_mcp/core.py) is designed to support additional marketplaces (such as Mercado Livre, Amazon, and Shein) without changing the MCP tool surface.
+| **Unit 3 — MCP Resources (`@mcp.resource()`)** | `VALIDADO` | `marketplace://channels`, `marketplace://capabilities`, `marketplace://policies` |
+| **Unit 3 — Modules 2 & 3: Event-Driven Workflow Demo** | `VALIDADO` | Isolated synthetic demo in [`examples/event_workflow_demo.py`](examples/event_workflow_demo.py) |
+| **Unit 3 — Claude Code CLI Validation** | `BLOQUEADO` | `claude` CLI not installed locally; 3-primitive workflow validated via official Python MCP `ClientSession` |
+| **Unit 3 — Git Analysis / MCP Roots / Webhooks / Slack** | `NÃO APLICÁVEL` | Outside e-commerce read-only scope; zero external side effects |
+| **Unit 3 — Official Certification** | `CONCLUÍDO` | Obtained ([certificate commit](https://huggingface.co/datasets/context-course/certificates/commit/e0048545be2ded928715b9a6e1f788a394c42e85)) |
