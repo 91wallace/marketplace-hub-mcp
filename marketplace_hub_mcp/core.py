@@ -221,4 +221,88 @@ def create_server(force_demo: bool = False):
             "Rules: distinguish `null` (unknown stock) from `0` (zero stock), and never sum inventory across channels as physical stock may be shared."
         )
 
+    @mcp.prompt()
+    def daily_sales_report(channel: str | None = None, report_date: str | None = None) -> str:
+        """Generate a structured daily sales report using read-only MCP tools."""
+        scope = f"channel={channel or 'all'}, date={report_date or 'latest'}"
+        return (
+            f"Produce a structured daily sales report ({scope}):\n"
+            "1. Read `marketplace://policies` and call `list_marketplaces` to confirm active mode (`demo` vs `live`).\n"
+            "2. Call `get_sales_summary` with `start_date` and `end_date` set to the target date.\n"
+            "3. Optionally call `list_orders` to inspect individual order statuses.\n"
+            "Output: summary table by channel and currency, order count, excluded unknown-amount count, and data limitations."
+        )
+
+    @mcp.prompt()
+    def inventory_review(channel: str | None = None, sku: str | None = None) -> str:
+        """Review stock balances and flag zero or unknown inventory safely."""
+        scope = f"channel={channel or 'all'}, sku={sku or 'all'}"
+        return (
+            f"Perform an inventory review ({scope}):\n"
+            "1. Call `list_marketplaces` to verify active channels and mode.\n"
+            "2. Call `get_inventory` (following `next_cursor` if present).\n"
+            "Output: group by channel, SKU, and warehouse; highlight `0` (out of stock) vs `null` (unknown stock); never sum stock across channels."
+        )
+
+    @mcp.prompt()
+    def pending_orders_review(channel: str | None = None, start_date: str | None = None, end_date: str | None = None) -> str:
+        """Review non-completed or pending orders within a date window."""
+        scope = f"channel={channel or 'all'}, start_date={start_date or 'default'}, end_date={end_date or 'default'}"
+        return (
+            f"Review pending/unpaid orders ({scope}):\n"
+            "1. Call `list_marketplaces` to confirm active mode.\n"
+            "2. Call `list_orders` with the requested filters and paginate via `cursor`.\n"
+            "Output: list orders whose status is not `paid` or `completed`, grouped by channel and status, noting DEMO mode if active."
+        )
+
+    @mcp.prompt()
+    def marketplace_comparison(start_date: str | None = None, end_date: str | None = None) -> str:
+        """Compare sales performance and stock coverage across marketplaces."""
+        scope = f"start_date={start_date or 'default'}, end_date={end_date or 'default'}"
+        return (
+            f"Compare configured marketplaces ({scope}):\n"
+            "1. Read `marketplace://channels` and call `list_marketplaces`.\n"
+            "2. Call `get_sales_summary` for all channels.\n"
+            "3. Call `get_inventory` for stock coverage.\n"
+            "Output: side-by-side comparison per channel and currency, without summing different currencies or shared physical stock."
+        )
+
+    @mcp.resource("marketplace://channels", mime_type="application/json")
+    def channels_resource() -> str:
+        """Static, safe overview of supported marketplace channels and active mode."""
+        return json.dumps({
+            "mode": mode,
+            "channels": [{"channel": c, "capabilities": ["orders", "sales_summary", "inventory"]} for c in providers],
+            "read_only": True,
+        }, indent=2)
+
+    @mcp.resource("marketplace://capabilities", mime_type="application/json")
+    def capabilities_resource() -> str:
+        """Static summary of MCP tools, pagination limits, prompts, and transports."""
+        return json.dumps({
+            "tools": ["list_marketplaces", "list_orders", "get_sales_summary", "get_inventory"],
+            "pagination": {"min_limit": 1, "max_limit": 100, "default_limit": 20},
+            "prompts": [
+                "sales_analysis_prompt", "inventory_audit_prompt",
+                "daily_sales_report", "inventory_review",
+                "pending_orders_review", "marketplace_comparison",
+            ],
+            "transports": {
+                "fastmcp": ["stdio", "streamable-http (/mcp)"],
+                "gradio_mcp": ["sse (/gradio_api/mcp/sse)", "schema (/gradio_api/mcp/schema)"],
+            },
+        }, indent=2)
+
+    @mcp.resource("marketplace://policies", mime_type="application/json")
+    def policies_resource() -> str:
+        """Security, privacy, and data-interpretation policies for Marketplace Hub MCP."""
+        return json.dumps({
+            "public_deployment_mode": "DEMO_ONLY",
+            "read_only": True,
+            "external_side_effects": False,
+            "currency_rule": "Never sum amounts across different currencies.",
+            "inventory_rule": "Distinguish null (unknown) from 0 (zero); never sum shared physical stock across channels.",
+            "sales_rule": "Sum known totals of paid/completed orders only.",
+        }, indent=2)
+
     return mcp

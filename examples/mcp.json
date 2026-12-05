@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "marketplace-hub-stdio": {
+      "command": "python",
+      "args": ["-m", "marketplace_hub_mcp"],
+      "env": {
+        "DEMO_MODE": "true"
+      }
+    },
+    "marketplace-hub-sse-remote": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://127.0.0.1:7860/gradio_api/mcp/sse"]
+    }
+  }
+}

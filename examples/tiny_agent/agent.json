@@ -1,0 +1,12 @@
+{
+  "model": "Qwen2.5-7B-Instruct",
+  "endpointUrl": "http://localhost:8000/api/v1",
+  "apiKey": "local-no-key-required",
+  "servers": [
+    {
+      "name": "marketplace-hub-mcp",
+      "type": "sse",
+      "url": "http://127.0.0.1:7860/gradio_api/mcp/sse"
+    }
+  ]
+}
