@@ -45,3 +45,13 @@ def test_live_auth_error_is_sanitized():
             assert "authentication failed" in str(e)
             assert "fake" not in str(e)
         else: assert False
+
+def test_prompts_registered():
+    mcp = create_server(force_demo=True)
+    prompts = mcp._prompt_manager._prompts
+    assert "sales_analysis_prompt" in prompts
+    assert "inventory_audit_prompt" in prompts
+    sales_text = prompts["sales_analysis_prompt"].fn("shopee", "2026-01-01", "2026-01-31")
+    inv_text = prompts["inventory_audit_prompt"].fn("tiktok_shop", "SKU-1")
+    assert "get_sales_summary" in sales_text and "list_orders" in sales_text
+    assert "get_inventory" in inv_text and "list_marketplaces" in inv_text

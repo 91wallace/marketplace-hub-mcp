@@ -197,4 +197,28 @@ def create_server(force_demo: bool = False):
             return result({"inventory": rows, "next_cursor": next_cursor,
                 "note": "Channel balances may share physical stock; do not sum across channels."})
         return safe(run)
+
+    @mcp.prompt()
+    def sales_analysis_prompt(channel: str | None = None, start_date: str | None = None, end_date: str | None = None) -> str:
+        """Guide an AI assistant through a read-only marketplace sales analysis."""
+        scope = f"channel={channel or 'all'}, start_date={start_date or 'default'}, end_date={end_date or 'default'}"
+        return (
+            f"Analyze marketplace sales ({scope}) using read-only MCP tools:\n"
+            "1. Call `list_marketplaces` to confirm active channels and mode (DEMO vs LIVE).\n"
+            "2. Call `get_sales_summary` with the requested filters to obtain gross paid/completed totals per channel and currency.\n"
+            "3. Optionally call `list_orders` to inspect individual order statuses.\n"
+            "Rules: keep currencies separate, exclude unpaid/cancelled/refunded/unknown orders, and clearly state DEMO mode if active."
+        )
+
+    @mcp.prompt()
+    def inventory_audit_prompt(channel: str | None = None, sku: str | None = None) -> str:
+        """Guide an AI assistant through a read-only marketplace inventory audit."""
+        scope = f"channel={channel or 'all'}, sku={sku or 'all'}"
+        return (
+            f"Audit marketplace inventory ({scope}) using read-only MCP tools:\n"
+            "1. Call `list_marketplaces` to confirm active channels and mode.\n"
+            "2. Call `get_inventory` (paginating via `cursor` if `next_cursor` is returned).\n"
+            "Rules: distinguish `null` (unknown stock) from `0` (zero stock), and never sum inventory across channels as physical stock may be shared."
+        )
+
     return mcp
